@@ -43,6 +43,7 @@ logs/
 *.csv
 *.json
 !config/*.json
+!examples/*.json
 
 # IDE
 .vscode/
