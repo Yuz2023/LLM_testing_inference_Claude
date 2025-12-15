@@ -377,10 +377,10 @@ def main():
                        help='Path to models config')
 
     parser.add_argument('--document', type=str, default=None,
-                       help='Path to document (PDF or TXT). If not specified, uses sample paper.')
+                       help='Path to document. Supported formats: PDF (.pdf), Text (.txt), Markdown (.md), JSON (.json). See examples/ for samples.')
 
     parser.add_argument('--use-sample', action='store_true', default=True,
-                       help='Use built-in sample research paper (default: True)')
+                       help='Use built-in sample research paper (~3000 tokens). Default: True')
 
     parser.add_argument('--summary-length', type=str,
                        choices=['brief', 'moderate', 'detailed'],

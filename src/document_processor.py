@@ -69,6 +69,66 @@ class DocumentProcessor:
         with open(txt_path, 'r', encoding='utf-8') as f:
             return f.read()
 
+    def extract_from_json(self, json_path: str) -> Dict:
+        """
+        Extract document/prompts from JSON file
+
+        Supports multiple JSON formats:
+        1. Single document: {"text": "document content"}
+        2. Document with metadata: {"title": "...", "text": "...", "metadata": {...}}
+        3. Prompt list: {"prompts": ["prompt1", "prompt2", ...]}
+        4. Structured document: {"sections": [{"title": "...", "content": "..."}, ...]}
+
+        Args:
+            json_path: Path to JSON file
+
+        Returns:
+            Parsed JSON data
+        """
+        with open(json_path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+
+        return data
+
+    def json_to_text(self, json_data: Dict) -> str:
+        """
+        Convert JSON data to text for processing
+
+        Args:
+            json_data: Parsed JSON data
+
+        Returns:
+            Text representation
+        """
+        # Format 1: Simple text field
+        if 'text' in json_data:
+            return json_data['text']
+
+        # Format 2: Single prompt
+        if 'prompt' in json_data:
+            return json_data['prompt']
+
+        # Format 3: First prompt from list
+        if 'prompts' in json_data and isinstance(json_data['prompts'], list):
+            return json_data['prompts'][0]
+
+        # Format 4: Structured document with sections
+        if 'sections' in json_data and isinstance(json_data['sections'], list):
+            text_parts = []
+            for section in json_data['sections']:
+                if 'title' in section:
+                    text_parts.append(f"\n## {section['title']}\n")
+                if 'content' in section:
+                    text_parts.append(section['content'])
+            return "\n".join(text_parts)
+
+        # Format 5: Title + content
+        if 'title' in json_data and 'content' in json_data:
+            return f"# {json_data['title']}\n\n{json_data['content']}"
+
+        # Fallback: convert entire JSON to string
+        return json.dumps(json_data, indent=2)
+
     def clean_text(self, text: str) -> str:
         """
         Clean extracted text
@@ -256,10 +316,16 @@ Summary of this section:"""
         # Extract text based on file type
         if path.suffix.lower() == '.pdf':
             text = self.extract_text_from_pdf(str(path))
-        elif path.suffix.lower() in ['.txt', '.md']:
+            doc_type = 'pdf'
+        elif path.suffix.lower() in ['.txt', '.md', '.markdown']:
             text = self.extract_text_from_txt(str(path))
+            doc_type = 'text'
+        elif path.suffix.lower() == '.json':
+            json_data = self.extract_from_json(str(path))
+            text = self.json_to_text(json_data)
+            doc_type = 'json'
         else:
-            raise ValueError(f"Unsupported file type: {path.suffix}")
+            raise ValueError(f"Unsupported file type: {path.suffix}. Supported: .pdf, .txt, .md, .json")
 
         # Clean text
         cleaned_text = self.clean_text(text)
@@ -274,6 +340,7 @@ Summary of this section:"""
             'file_path': str(path),
             'file_name': path.name,
             'file_type': path.suffix,
+            'document_type': doc_type,
             'raw_text_length': len(text),
             'cleaned_text_length': len(cleaned_text),
             'token_count': token_count,
