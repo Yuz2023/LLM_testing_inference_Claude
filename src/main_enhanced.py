@@ -13,6 +13,7 @@ import torch
 from gpu_monitor import GPUMonitor
 from llm_inference_enhanced import EnhancedLLMInferenceTester, save_detailed_results
 from test_prompts import get_test_prompts
+from progress_utils import ProgressTracker, ErrorHandler, setup_logging
 
 
 def load_config(config_path: str = "../config/models_config.json") -> dict:
@@ -45,6 +46,9 @@ def run_enhanced_test(
     """
     Run ENHANCED test with detailed prefill-decoding separation
     """
+    # Initialize progress tracker
+    tracker = ProgressTracker(verbose=True)
+
     model_config = config['models'][model_key]
 
     print("\n" + "="*80)
@@ -58,18 +62,26 @@ def run_enhanced_test(
     print("="*80)
 
     # Initialize GPU monitor with faster sampling
+    tracker.print_status("Initializing GPU monitor", "info")
     gpu_monitor = GPUMonitor(gpu_id=gpu_id, sample_interval=sample_interval)
 
     # Initialize enhanced LLM tester
     llm_tester = EnhancedLLMInferenceTester(gpu_monitor=gpu_monitor)
 
     # Get test prompts
+    tracker.print_status(f"Preparing {num_runs} test prompts (~{prompt_length} tokens each)", "info")
     prompts = get_test_prompts(target_length=prompt_length, num_prompts=num_runs)
 
     # Start monitoring
     gpu_monitor.start_monitoring()
+    tracker.print_status("GPU monitoring started", "success")
 
     try:
+        # Notify about model loading
+        tracker.print_status(f"Loading model: {model_config['model_name']}", "info")
+        if use_quantization:
+            tracker.print_status(f"Quantization: {quantization_bits}-bit", "info")
+
         # Run detailed benchmark
         results = llm_tester.benchmark_detailed(
             model_config=model_config,
@@ -80,6 +92,8 @@ def run_enhanced_test(
             warmup_runs=config['test_settings']['warmup_runs'],
             track_per_token=track_per_token
         )
+
+        tracker.print_status("Enhanced inference completed", "success")
 
         # Stop monitoring
         gpu_monitor.stop_monitoring()
@@ -268,11 +282,38 @@ def main():
         help='Disable per-token timing tracking (slightly faster)'
     )
 
+    parser.add_argument(
+        '--log-file',
+        type=str,
+        default=None,
+        help='Path to log file (optional)'
+    )
+
+    parser.add_argument(
+        '--verbose',
+        action='store_true',
+        default=True,
+        help='Enable verbose output'
+    )
+
     args = parser.parse_args()
 
+    # Initialize progress tracker
+    tracker = ProgressTracker(verbose=args.verbose)
+
+    # Setup logging
+    if args.log_file:
+        setup_logging(log_file=args.log_file)
+        tracker.print_status(f"Logging to: {args.log_file}", "info")
+
     # Check CUDA
-    if not torch.cuda.is_available():
-        print("ERROR: CUDA is not available!")
+    try:
+        if not torch.cuda.is_available():
+            raise RuntimeError("CUDA not available")
+
+        tracker.print_status("CUDA available", "success")
+    except Exception as e:
+        ErrorHandler.handle_cuda_error(e, tracker)
         return
 
     print("="*80)
@@ -286,7 +327,12 @@ def main():
     print(f"GPU sampling: {args.sample_interval}s intervals")
 
     # Load configuration
-    config = load_config(args.config)
+    try:
+        config = load_config(args.config)
+        tracker.print_status("Configuration loaded", "success")
+    except Exception as e:
+        tracker.print_status(f"Failed to load config: {e}", "error")
+        return
 
     # Create output directory
     output_dir = create_output_dir(args.output_dir)
@@ -307,7 +353,7 @@ def main():
     # Determine models to test
     if args.model:
         if args.model not in config['models']:
-            print(f"ERROR: Model '{args.model}' not found")
+            tracker.print_status(f"Model '{args.model}' not found", "error")
             print(f"Available: {', '.join(config['models'].keys())}")
             return
         models_to_test = [args.model]
@@ -323,8 +369,12 @@ def main():
     print("  ✓ Enhanced visualizations")
 
     # Run tests
+    successful_tests = 0
+    failed_tests = 0
+
     for model_key in models_to_test:
         try:
+            tracker.print_status(f"Testing model: {model_key}", "info")
             run_enhanced_test(
                 model_key=model_key,
                 config=config,
@@ -338,8 +388,18 @@ def main():
                 num_runs=args.num_runs,
                 track_per_token=not args.no_per_token_tracking
             )
+            successful_tests += 1
+            tracker.print_status(f"Model {model_key} completed successfully", "success")
+        except RuntimeError as e:
+            failed_tests += 1
+            if "CUDA" in str(e) or "out of memory" in str(e).lower():
+                ErrorHandler.handle_cuda_error(e, tracker)
+            else:
+                ErrorHandler.handle_model_error(e, model_key, tracker)
+            continue
         except Exception as e:
-            print(f"\nERROR testing {model_key}: {e}")
+            failed_tests += 1
+            tracker.print_status(f"Model {model_key} failed: {e}", "error")
             import traceback
             traceback.print_exc()
             continue
@@ -347,6 +407,9 @@ def main():
     print("\n" + "="*80)
     print("ALL ENHANCED TESTS COMPLETED")
     print(f"Results: {output_dir}")
+    print(f"Successful: {successful_tests}/{len(models_to_test)}")
+    if failed_tests > 0:
+        print(f"Failed: {failed_tests}/{len(models_to_test)}")
     print("\nNext steps:")
     print(f"  1. Generate visualizations: python visualize_enhanced.py {output_dir}")
     print(f"  2. Review prefill vs decoding power profiles")

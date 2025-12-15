@@ -18,6 +18,7 @@ from gpu_monitor import GPUMonitor
 from llm_inference_enhanced import EnhancedLLMInferenceTester, save_detailed_results
 from document_processor import DocumentProcessor, create_sample_research_paper
 from token_power_analyzer import TokenPowerAnalyzer
+from progress_utils import ProgressTracker, ErrorHandler, setup_logging
 
 
 def load_config(config_path: str = "../config/models_config.json") -> dict:
@@ -65,6 +66,9 @@ def run_document_processing_test(
         num_runs: Number of test runs
         token_bin_size: Tokens per bin for power analysis
     """
+    # Initialize progress tracker
+    tracker = ProgressTracker(verbose=True)
+
     model_config = config['models'][model_key]
 
     print("\n" + "="*80)
@@ -81,28 +85,40 @@ def run_document_processing_test(
     doc_processor = DocumentProcessor()
 
     # Get document text
-    if use_sample_paper:
-        print("\nUsing built-in sample research paper...")
-        document_text = create_sample_research_paper()
-        doc_info = {
-            'source': 'built-in sample',
-            'type': 'research paper',
-            'token_count': doc_processor.count_tokens(document_text)
-        }
-    elif document_path:
-        print(f"\nLoading document: {document_path}")
-        doc_info = doc_processor.analyze_document(document_path)
+    try:
+        if use_sample_paper:
+            tracker.print_status("Loading built-in sample research paper", "info")
+            document_text = create_sample_research_paper()
+            doc_info = {
+                'source': 'built-in sample',
+                'type': 'research paper',
+                'token_count': doc_processor.count_tokens(document_text)
+            }
+            tracker.print_status("Sample paper loaded successfully", "success")
+        elif document_path:
+            tracker.start_task(f"Loading document", total=None, unit="")
+            doc_info = doc_processor.analyze_document(document_path)
 
-        # Extract text based on file type
-        path = Path(document_path)
-        if path.suffix.lower() == '.pdf':
-            document_text = doc_processor.extract_text_from_pdf(document_path)
+            # Extract text based on file type
+            path = Path(document_path)
+            if path.suffix.lower() == '.pdf':
+                document_text = doc_processor.extract_text_from_pdf(document_path)
+            elif path.suffix.lower() == '.json':
+                document_text = doc_processor.extract_from_json(document_path)['text']
+            elif path.suffix.lower() == '.md':
+                document_text = doc_processor.extract_text_from_txt(document_path)
+            else:
+                document_text = doc_processor.extract_text_from_txt(document_path)
+
+            document_text = doc_processor.clean_text(document_text)
+            tracker.finish_task()
+            tracker.print_status(f"Document loaded: {doc_info.get('type', 'unknown')} ({doc_info.get('token_count', 0)} tokens)", "success")
         else:
-            document_text = doc_processor.extract_text_from_txt(document_path)
-
-        document_text = doc_processor.clean_text(document_text)
-    else:
-        raise ValueError("Must specify document_path or use_sample_paper=True")
+            raise ValueError("Must specify document_path or use_sample_paper=True")
+    except Exception as e:
+        if document_path:
+            ErrorHandler.handle_document_error(e, document_path, tracker)
+        raise
 
     # Analyze document
     token_count = doc_processor.count_tokens(document_text)
@@ -171,6 +187,7 @@ def run_document_processing_test(
     print(f"   This will create a clear, extended power plateau!")
 
     # Initialize GPU monitor
+    tracker.print_status("Initializing GPU monitor", "info")
     gpu_monitor = GPUMonitor(gpu_id=gpu_id, sample_interval=sample_interval)
 
     # Initialize LLM tester
@@ -181,6 +198,7 @@ def run_document_processing_test(
 
     # Start monitoring
     gpu_monitor.start_monitoring()
+    tracker.print_status("GPU monitoring started", "success")
 
     try:
         print(f"\n{'='*80}")
@@ -194,6 +212,11 @@ def run_document_processing_test(
             'detailed': 800
         }.get(summary_length, 400)
 
+        # Notify about model loading
+        tracker.print_status(f"Loading model: {model_config['model_name']}", "info")
+        if use_quantization:
+            tracker.print_status(f"Quantization enabled: {quantization_bits}-bit", "info")
+
         # Run benchmark
         results = llm_tester.benchmark_detailed(
             model_config=model_config,
@@ -204,6 +227,8 @@ def run_document_processing_test(
             warmup_runs=1,  # One warmup
             track_per_token=True
         )
+
+        tracker.print_status("Inference completed successfully", "success")
 
         # Stop monitoring
         gpu_monitor.stop_monitoring()
@@ -408,11 +433,30 @@ def main():
     parser.add_argument('--output-dir', type=str, default='../results',
                        help='Base output directory')
 
+    parser.add_argument('--log-file', type=str, default=None,
+                       help='Path to log file (optional)')
+
+    parser.add_argument('--verbose', action='store_true', default=True,
+                       help='Enable verbose output')
+
     args = parser.parse_args()
 
+    # Initialize progress tracker
+    tracker = ProgressTracker(verbose=args.verbose)
+
+    # Setup logging
+    if args.log_file:
+        setup_logging(log_file=args.log_file)
+        tracker.print_status(f"Logging to: {args.log_file}", "info")
+
     # Check CUDA
-    if not torch.cuda.is_available():
-        print("ERROR: CUDA not available!")
+    try:
+        if not torch.cuda.is_available():
+            raise RuntimeError("CUDA not available")
+
+        tracker.print_status("CUDA available", "success")
+    except Exception as e:
+        ErrorHandler.handle_cuda_error(e, tracker)
         return
 
     print("="*80)
@@ -426,15 +470,21 @@ def main():
     print("Expected prefill duration: 0.5-3 seconds (vs 0.05-0.1s for short prompts)")
 
     # Load config
-    config = load_config(args.config)
+    try:
+        config = load_config(args.config)
+        tracker.print_status("Configuration loaded", "success")
+    except Exception as e:
+        tracker.print_status(f"Failed to load config: {e}", "error")
+        return
 
     if args.model not in config['models']:
-        print(f"\nERROR: Model '{args.model}' not found")
+        tracker.print_status(f"Model '{args.model}' not found", "error")
         print(f"Available: {', '.join(config['models'].keys())}")
         return
 
     # Create output directory
     output_dir = create_output_dir(args.output_dir)
+    tracker.print_status(f"Output directory: {output_dir}", "info")
 
     # Save run configuration
     run_config = {
@@ -464,8 +514,14 @@ def main():
             num_runs=args.num_runs,
             token_bin_size=args.token_bin_size
         )
+        tracker.print_status("Test completed successfully", "success")
+    except RuntimeError as e:
+        if "CUDA" in str(e) or "out of memory" in str(e).lower():
+            ErrorHandler.handle_cuda_error(e, tracker)
+        else:
+            ErrorHandler.handle_model_error(e, args.model, tracker)
     except Exception as e:
-        print(f"\nERROR: {e}")
+        tracker.print_status(f"Test failed: {e}", "error")
         import traceback
         traceback.print_exc()
 
