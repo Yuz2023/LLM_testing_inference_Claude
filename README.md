@@ -96,10 +96,16 @@ cd src
 python main_enhanced.py --model phi-2 --num-runs 3
 ```
 
-**Optimized Test (Token-Aligned Power Analysis - RTX 5090)**:
+**Optimized Test (Token-Aligned Power Analysis)**:
 ```bash
 cd src
 python main_optimized.py --model phi-2 --prompt-length 1500 --generation-length 300 --token-bin-size 50
+```
+
+**Document Processing Test (LONG Prefill - Best for Clear Analysis!)**:
+```bash
+cd src
+python main_document_processing.py --model phi-2 --use-sample
 ```
 
 This will:
@@ -111,9 +117,10 @@ This will:
 **Which mode to use?**
 - **Standard**: Basic power monitoring across all phases
 - **Enhanced**: Separate prefill vs decoding phase analysis
-- **Optimized**: Token-binned power analysis with best practices for RTX 5090 (recommended!)
+- **Optimized**: Token-binned power analysis with best practices for RTX 5090
+- **Document Processing**: 🌟 **Real-world document summarization** - creates **EXTENDED prefill plateau** (0.5-3s) perfect for analysis!
 
-See [PREFILL_DECODING_ANALYSIS.md](PREFILL_DECODING_ANALYSIS.md) and [RTX5090_PERFORMANCE.md](RTX5090_PERFORMANCE.md) for details.
+See [PREFILL_DECODING_ANALYSIS.md](PREFILL_DECODING_ANALYSIS.md), [RTX5090_PERFORMANCE.md](RTX5090_PERFORMANCE.md), and [DOCUMENT_PROCESSING.md](DOCUMENT_PROCESSING.md) for details.
 
 ## Project Structure
 
@@ -210,7 +217,8 @@ Each test run creates a timestamped directory with:
 See documentation files for detailed information:
 - **[USAGE.md](USAGE.md)**: General usage guide, configuration, troubleshooting
 - **[PREFILL_DECODING_ANALYSIS.md](PREFILL_DECODING_ANALYSIS.md)**: Understanding power differences between prefill and decoding stages
-- **[RTX5090_PERFORMANCE.md](RTX5090_PERFORMANCE.md)**: RTX 5090 performance expectations, token binning, best practices (NEW!)
+- **[RTX5090_PERFORMANCE.md](RTX5090_PERFORMANCE.md)**: RTX 5090 performance expectations, token binning, best practices
+- **[DOCUMENT_PROCESSING.md](DOCUMENT_PROCESSING.md)**: Document summarization testing - extended prefill analysis (NEW!)
 
 Topics covered:
 - Detailed configuration options
@@ -220,6 +228,7 @@ Topics covered:
 - Prefill vs decoding power analysis
 - Token-aligned power measurement
 - RTX 5090 optimization
+- Document processing and long-context analysis
 - Troubleshooting guide
 - Performance optimization tips
 
