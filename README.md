@@ -96,13 +96,24 @@ cd src
 python main_enhanced.py --model phi-2 --num-runs 3
 ```
 
+**Optimized Test (Token-Aligned Power Analysis - RTX 5090)**:
+```bash
+cd src
+python main_optimized.py --model phi-2 --prompt-length 1500 --generation-length 300 --token-bin-size 50
+```
+
 This will:
-1. Download and load the Phi-2 model
+1. Download and load the model
 2. Run inference with GPU monitoring
 3. Generate detailed results and statistics
 4. Save all data to `results/[timestamp]/`
 
-**What's the difference?** The enhanced mode provides detailed separation of prefill (prompt processing) vs decoding (token generation) phases, revealing power consumption differences between parallel and sequential processing. See [PREFILL_DECODING_ANALYSIS.md](PREFILL_DECODING_ANALYSIS.md) for details.
+**Which mode to use?**
+- **Standard**: Basic power monitoring across all phases
+- **Enhanced**: Separate prefill vs decoding phase analysis
+- **Optimized**: Token-binned power analysis with best practices for RTX 5090 (recommended!)
+
+See [PREFILL_DECODING_ANALYSIS.md](PREFILL_DECODING_ANALYSIS.md) and [RTX5090_PERFORMANCE.md](RTX5090_PERFORMANCE.md) for details.
 
 ## Project Structure
 
@@ -198,7 +209,8 @@ Each test run creates a timestamped directory with:
 
 See documentation files for detailed information:
 - **[USAGE.md](USAGE.md)**: General usage guide, configuration, troubleshooting
-- **[PREFILL_DECODING_ANALYSIS.md](PREFILL_DECODING_ANALYSIS.md)**: Understanding power differences between prefill and decoding stages (NEW!)
+- **[PREFILL_DECODING_ANALYSIS.md](PREFILL_DECODING_ANALYSIS.md)**: Understanding power differences between prefill and decoding stages
+- **[RTX5090_PERFORMANCE.md](RTX5090_PERFORMANCE.md)**: RTX 5090 performance expectations, token binning, best practices (NEW!)
 
 Topics covered:
 - Detailed configuration options
@@ -206,6 +218,8 @@ Topics covered:
 - Batch testing workflows
 - Custom test scripts
 - Prefill vs decoding power analysis
+- Token-aligned power measurement
+- RTX 5090 optimization
 - Troubleshooting guide
 - Performance optimization tips
 
