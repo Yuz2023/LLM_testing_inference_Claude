@@ -16,7 +16,8 @@ This framework provides detailed monitoring and analysis of GPU power consumptio
 - Detailed timing for each inference phase
 - GPU power monitoring at configurable intervals (default: 0.1s)
 - Automatic phase detection and labeling
-- **NEW**: Enhanced prefill-decoding separation for power profile analysis
+- Enhanced prefill-decoding separation for power profile analysis
+- ⚡ **NEW**: Batch inference with vLLM for production-realistic testing
 
 📊 **Rich Metrics Collection**
 - Power consumption (Watts)
@@ -27,6 +28,7 @@ This framework provides detailed monitoring and analysis of GPU power consumptio
 - Tokens per second
 - Time to first token (TTFT)
 - Total energy consumption (Joules)
+- Batch throughput and efficiency metrics
 
 🎯 **Multiple Model Support**
 Pre-configured models:
@@ -108,6 +110,18 @@ cd src
 python main_document_processing.py --model phi-2 --use-sample
 ```
 
+**Batch Inference Test (⚡ NEW! - Production-Realistic with vLLM)**:
+```bash
+cd src
+python main_batch.py --model phi-2 --batch-sizes 8 16 --num-prompts 16
+```
+
+Or use the helper script:
+```bash
+cd scripts
+./run_batch_test.sh --model phi-2 --batch-sizes "8 16 32"
+```
+
 This will:
 1. Download and load the model
 2. Run inference with GPU monitoring
@@ -119,8 +133,9 @@ This will:
 - **Enhanced**: Separate prefill vs decoding phase analysis
 - **Optimized**: Token-binned power analysis with best practices for RTX 5090
 - **Document Processing**: 🌟 **Real-world document summarization** - creates **EXTENDED prefill plateau** (0.5-3s) perfect for analysis!
+- **Batch Inference**: ⚡ **Production-realistic batch processing with vLLM** - **VERY LONG prefill** (entire batch processed together), high GPU utilization, parallel decoding!
 
-See [PREFILL_DECODING_ANALYSIS.md](PREFILL_DECODING_ANALYSIS.md), [RTX5090_PERFORMANCE.md](RTX5090_PERFORMANCE.md), and [DOCUMENT_PROCESSING.md](DOCUMENT_PROCESSING.md) for details.
+See [PREFILL_DECODING_ANALYSIS.md](PREFILL_DECODING_ANALYSIS.md), [RTX5090_PERFORMANCE.md](RTX5090_PERFORMANCE.md), [DOCUMENT_PROCESSING.md](DOCUMENT_PROCESSING.md), and [BATCH_INFERENCE.md](BATCH_INFERENCE.md) for details.
 
 ## Project Structure
 
@@ -131,17 +146,38 @@ LLM_testing_inference_Claude/
 ├── src/
 │   ├── gpu_monitor.py              # GPU power monitoring
 │   ├── llm_inference.py            # LLM inference with phase tracking
-│   ├── main.py                     # Main test runner
+│   ├── llm_inference_enhanced.py   # Enhanced prefill-decoding separation
+│   ├── llm_inference_vllm.py       # ⚡ vLLM batch inference
+│   ├── document_processor.py       # Document processing utilities
+│   ├── token_power_analyzer.py     # Token-aligned power analysis
+│   ├── progress_utils.py           # Progress tracking and error handling
+│   ├── main.py                     # Standard test runner
+│   ├── main_enhanced.py            # Enhanced test runner
+│   ├── main_optimized.py           # Optimized test runner
+│   ├── main_document_processing.py # Document processing test runner
+│   ├── main_batch.py               # ⚡ Batch inference test runner
 │   ├── test_prompts.py             # Test prompt generator
+│   ├── test_prompts_extended.py    # Extended prompts for long prefill
 │   └── visualize.py                # Visualization tools
 ├── scripts/
 │   ├── setup.sh                    # Environment setup
 │   ├── quick_test.sh               # Quick test script
-│   └── run_all_models.sh           # Comprehensive test suite
+│   ├── run_all_models.sh           # Comprehensive test suite
+│   ├── run_document_test.sh        # Document processing tests
+│   └── run_batch_test.sh           # ⚡ Batch inference tests
+├── examples/                       # Example documents
+│   ├── sample_document.json        # Sample JSON document
+│   ├── sample_prompts.json         # Sample prompts collection
+│   ├── sample_article.md           # Sample markdown article
+│   └── README.md                   # Examples documentation
 ├── results/                        # Output directory (auto-created)
 ├── environment.yml                 # Conda environment specification
 ├── README.md                       # This file
-└── USAGE.md                        # Detailed usage guide
+├── USAGE.md                        # Detailed usage guide
+├── PREFILL_DECODING_ANALYSIS.md   # Prefill vs decoding analysis guide
+├── RTX5090_PERFORMANCE.md          # RTX 5090 performance guide
+├── DOCUMENT_PROCESSING.md          # Document processing guide
+└── BATCH_INFERENCE.md              # ⚡ Batch inference guide
 ```
 
 ## Usage Examples
