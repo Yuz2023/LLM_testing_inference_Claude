@@ -1,2 +1,253 @@
-# LLM_testing_inference_Claude
-I want to test the inference of several small-medium open source LLMs on a local PC system with RTX5090 Windows WSL2 to see the relation between the GPU power consumption and the whole process of LLM running include pre-load, pre-fill or other phases and the token generation. using Python and conda env, with CUDA support
+# LLM GPU Power Testing Framework
+
+A comprehensive Python framework for testing the inference performance and GPU power consumption of small to medium-sized open-source Large Language Models (LLMs) on NVIDIA GPUs, specifically optimized for RTX 5090 on Windows WSL2.
+
+## Overview
+
+This framework provides detailed monitoring and analysis of GPU power consumption across different phases of LLM inference:
+- **Model Loading**: Loading model weights from disk to GPU memory
+- **Tokenization**: Converting text input to tokens
+- **Prefill**: First forward pass processing the entire prompt
+- **Token Generation**: Autoregressive generation of output tokens
+
+## Features
+
+✨ **Comprehensive Phase Tracking**
+- Detailed timing for each inference phase
+- GPU power monitoring at configurable intervals (default: 0.1s)
+- Automatic phase detection and labeling
+
+📊 **Rich Metrics Collection**
+- Power consumption (Watts)
+- GPU utilization (%)
+- Memory usage (MB)
+- Temperature (°C)
+- Clock speeds (MHz)
+- Tokens per second
+- Time to first token (TTFT)
+- Total energy consumption (Joules)
+
+🎯 **Multiple Model Support**
+Pre-configured models:
+- Microsoft Phi-2 (2.7B), Phi-3-Mini (3.8B)
+- Meta Llama 3.2 (1B, 3B)
+- Google Gemma 2 (2B)
+- Alibaba Qwen 2.5 (1.5B, 3B)
+- Mistral 7B
+
+⚡ **Optimization Options**
+- FP16 inference
+- 8-bit quantization (LLM.int8)
+- 4-bit quantization (QLoRA)
+- Flash Attention 2 support
+
+📈 **Visualization Tools**
+- Power consumption timelines
+- Phase comparison charts
+- Inference performance metrics
+- Automated report generation
+
+## Quick Start
+
+### Prerequisites
+- Windows 11 with WSL2
+- NVIDIA RTX 5090 GPU (or other CUDA-capable GPU)
+- Anaconda or Miniconda
+- NVIDIA drivers installed (both Windows and WSL2)
+
+### Installation
+
+1. **Clone the repository**
+```bash
+git clone <repository-url>
+cd LLM_testing_inference_Claude
+```
+
+2. **Create conda environment**
+```bash
+conda env create -f environment.yml
+conda activate llm-gpu-power-testing
+```
+
+Or use the setup script:
+```bash
+cd scripts
+chmod +x setup.sh
+./setup.sh
+```
+
+3. **Verify installation**
+```bash
+python -c "import torch; print(f'CUDA: {torch.cuda.is_available()}')"
+```
+
+### Run Your First Test
+
+```bash
+cd src
+python main.py --model phi-2 --num-runs 3
+```
+
+This will:
+1. Download and load the Phi-2 model
+2. Run inference with GPU monitoring
+3. Generate detailed results and statistics
+4. Save all data to `results/[timestamp]/`
+
+## Project Structure
+
+```
+LLM_testing_inference_Claude/
+├── config/
+│   └── models_config.json          # Model configurations
+├── src/
+│   ├── gpu_monitor.py              # GPU power monitoring
+│   ├── llm_inference.py            # LLM inference with phase tracking
+│   ├── main.py                     # Main test runner
+│   ├── test_prompts.py             # Test prompt generator
+│   └── visualize.py                # Visualization tools
+├── scripts/
+│   ├── setup.sh                    # Environment setup
+│   ├── quick_test.sh               # Quick test script
+│   └── run_all_models.sh           # Comprehensive test suite
+├── results/                        # Output directory (auto-created)
+├── environment.yml                 # Conda environment specification
+├── README.md                       # This file
+└── USAGE.md                        # Detailed usage guide
+```
+
+## Usage Examples
+
+### Test a Specific Model
+
+```bash
+python main.py --model llama-3.2-1b --generation-length 200
+```
+
+### Test with Quantization
+
+```bash
+# 8-bit quantization
+python main.py --model mistral-7b --quantize --quant-bits 8
+
+# 4-bit quantization (most memory efficient)
+python main.py --model mistral-7b --quantize --quant-bits 4
+```
+
+### Test with Different Prompt Lengths
+
+```bash
+python main.py --model qwen-2.5-3b --prompt-length 500 --generation-length 200
+```
+
+### Generate Visualizations
+
+```bash
+python visualize.py ../results/20241215_143022
+```
+
+## Output Files
+
+Each test run creates a timestamped directory with:
+
+- `<model>_summary.json` - Combined GPU and inference statistics
+- `<model>_inference.json` - Detailed inference results
+- `<model>_gpu_metrics.json` - Raw GPU monitoring data
+- `run_config.json` - Test configuration and system info
+- `plots/` - Generated visualizations (after running visualize.py)
+
+## Key Metrics
+
+### GPU Metrics
+- **Mean Power Draw**: Average power consumption during each phase
+- **Peak Power**: Maximum power draw
+- **Total Energy**: Energy consumption in Joules
+- **GPU Utilization**: Compute utilization percentage
+- **Memory Usage**: GPU memory utilization
+- **Temperature**: GPU temperature monitoring
+
+### Inference Metrics
+- **Tokens/Second**: Generation throughput
+- **Time to First Token**: Prefill latency (important for user experience)
+- **Total Generation Time**: End-to-end generation duration
+- **Peak Memory**: Maximum GPU memory allocated
+
+## Advanced Usage
+
+See [USAGE.md](USAGE.md) for:
+- Detailed configuration options
+- Adding custom models
+- Batch testing workflows
+- Custom test scripts
+- Troubleshooting guide
+- Performance optimization tips
+
+## System Requirements
+
+### Minimum
+- GPU: NVIDIA RTX 3060 (12GB VRAM) or better
+- RAM: 16GB system RAM
+- Storage: 50GB free space (for model downloads)
+- OS: Windows 11 with WSL2 (Ubuntu 20.04+)
+
+### Recommended
+- GPU: NVIDIA RTX 4090 or RTX 5090
+- RAM: 32GB+ system RAM
+- Storage: 100GB+ SSD
+- OS: Windows 11 with WSL2 (Ubuntu 22.04+)
+
+## Supported Models
+
+The framework works with any HuggingFace Transformers model. Pre-configured models are optimized for RTX 5090:
+
+| Model Family | Sizes | Context Length | Notes |
+|--------------|-------|----------------|-------|
+| Microsoft Phi | 2.7B, 3.8B | 2K-4K | Efficient, good for testing |
+| Meta Llama 3.2 | 1B, 3B | 8K | Latest Llama, fast |
+| Google Gemma 2 | 2B | 8K | Strong performance |
+| Alibaba Qwen 2.5 | 1.5B, 3B | 32K | Long context support |
+| Mistral | 7B | 32K | Industry standard |
+
+## Contributing
+
+Contributions are welcome! Areas for improvement:
+- Additional model configurations
+- More visualization options
+- Support for multi-GPU setups
+- Integration with MLflow or Weights & Biases
+- Batch inference support
+
+## License
+
+MIT License - see LICENSE file for details
+
+## Acknowledgments
+
+- HuggingFace Transformers for model implementations
+- NVIDIA for NVML/pynvml for GPU monitoring
+- PyTorch for the deep learning framework
+- BitsAndBytes for quantization support
+
+## Citation
+
+If you use this framework in your research, please cite:
+
+```bibtex
+@software{llm_gpu_power_testing,
+  title = {LLM GPU Power Testing Framework},
+  author = {Your Name},
+  year = {2024},
+  url = {https://github.com/yourusername/LLM_testing_inference_Claude}
+}
+```
+
+## Support
+
+For questions, issues, or feature requests:
+1. Check [USAGE.md](USAGE.md) for detailed documentation
+2. Review existing issues on GitHub
+3. Open a new issue with detailed information
+
+---
+
+**Happy Testing! 🚀**

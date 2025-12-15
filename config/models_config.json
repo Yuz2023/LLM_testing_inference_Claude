@@ -1,0 +1,66 @@
+{
+  "models": {
+    "phi-2": {
+      "model_name": "microsoft/phi-2",
+      "size": "2.7B",
+      "description": "Microsoft's Phi-2, efficient 2.7B parameter model",
+      "max_length": 2048,
+      "use_flash_attention": false
+    },
+    "phi-3-mini": {
+      "model_name": "microsoft/Phi-3-mini-4k-instruct",
+      "size": "3.8B",
+      "description": "Microsoft's Phi-3 Mini, 3.8B parameter model",
+      "max_length": 4096,
+      "use_flash_attention": false
+    },
+    "llama-3.2-1b": {
+      "model_name": "meta-llama/Llama-3.2-1B-Instruct",
+      "size": "1B",
+      "description": "Meta's Llama 3.2 1B instruction-tuned model",
+      "max_length": 8192,
+      "use_flash_attention": true
+    },
+    "llama-3.2-3b": {
+      "model_name": "meta-llama/Llama-3.2-3B-Instruct",
+      "size": "3B",
+      "description": "Meta's Llama 3.2 3B instruction-tuned model",
+      "max_length": 8192,
+      "use_flash_attention": true
+    },
+    "gemma-2-2b": {
+      "model_name": "google/gemma-2-2b-it",
+      "size": "2B",
+      "description": "Google's Gemma 2 2B instruction-tuned model",
+      "max_length": 8192,
+      "use_flash_attention": false
+    },
+    "qwen-2.5-1.5b": {
+      "model_name": "Qwen/Qwen2.5-1.5B-Instruct",
+      "size": "1.5B",
+      "description": "Alibaba's Qwen 2.5 1.5B instruction-tuned model",
+      "max_length": 32768,
+      "use_flash_attention": true
+    },
+    "qwen-2.5-3b": {
+      "model_name": "Qwen/Qwen2.5-3B-Instruct",
+      "size": "3B",
+      "description": "Alibaba's Qwen 2.5 3B instruction-tuned model",
+      "max_length": 32768,
+      "use_flash_attention": true
+    },
+    "mistral-7b": {
+      "model_name": "mistralai/Mistral-7B-Instruct-v0.3",
+      "size": "7B",
+      "description": "Mistral AI's 7B instruction-tuned model",
+      "max_length": 32768,
+      "use_flash_attention": true
+    }
+  },
+  "test_settings": {
+    "prompt_lengths": [50, 100, 500, 1000],
+    "generation_lengths": [50, 100, 200, 500],
+    "num_runs_per_config": 3,
+    "warmup_runs": 1
+  }
+}
