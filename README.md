@@ -16,6 +16,7 @@ This framework provides detailed monitoring and analysis of GPU power consumptio
 - Detailed timing for each inference phase
 - GPU power monitoring at configurable intervals (default: 0.1s)
 - Automatic phase detection and labeling
+- **NEW**: Enhanced prefill-decoding separation for power profile analysis
 
 📊 **Rich Metrics Collection**
 - Power consumption (Watts)
@@ -83,9 +84,16 @@ python -c "import torch; print(f'CUDA: {torch.cuda.is_available()}')"
 
 ### Run Your First Test
 
+**Standard Test**:
 ```bash
 cd src
 python main.py --model phi-2 --num-runs 3
+```
+
+**Enhanced Test (Prefill vs Decoding Analysis)**:
+```bash
+cd src
+python main_enhanced.py --model phi-2 --num-runs 3
 ```
 
 This will:
@@ -93,6 +101,8 @@ This will:
 2. Run inference with GPU monitoring
 3. Generate detailed results and statistics
 4. Save all data to `results/[timestamp]/`
+
+**What's the difference?** The enhanced mode provides detailed separation of prefill (prompt processing) vs decoding (token generation) phases, revealing power consumption differences between parallel and sequential processing. See [PREFILL_DECODING_ANALYSIS.md](PREFILL_DECODING_ANALYSIS.md) for details.
 
 ## Project Structure
 
@@ -120,30 +130,42 @@ LLM_testing_inference_Claude/
 
 ### Test a Specific Model
 
+**Standard mode**:
 ```bash
 python main.py --model llama-3.2-1b --generation-length 200
+```
+
+**Enhanced mode (recommended for power analysis)**:
+```bash
+python main_enhanced.py --model llama-3.2-1b --generation-length 200
 ```
 
 ### Test with Quantization
 
 ```bash
 # 8-bit quantization
-python main.py --model mistral-7b --quantize --quant-bits 8
+python main_enhanced.py --model mistral-7b --quantize --quant-bits 8
 
 # 4-bit quantization (most memory efficient)
-python main.py --model mistral-7b --quantize --quant-bits 4
+python main_enhanced.py --model mistral-7b --quantize --quant-bits 4
 ```
 
 ### Test with Different Prompt Lengths
 
 ```bash
-python main.py --model qwen-2.5-3b --prompt-length 500 --generation-length 200
+python main_enhanced.py --model qwen-2.5-3b --prompt-length 500 --generation-length 200
 ```
 
 ### Generate Visualizations
 
+**Standard visualizations**:
 ```bash
 python visualize.py ../results/20241215_143022
+```
+
+**Enhanced visualizations (prefill vs decoding)**:
+```bash
+python visualize_enhanced.py ../results/20241215_143022_enhanced
 ```
 
 ## Output Files
@@ -174,11 +196,16 @@ Each test run creates a timestamped directory with:
 
 ## Advanced Usage
 
-See [USAGE.md](USAGE.md) for:
+See documentation files for detailed information:
+- **[USAGE.md](USAGE.md)**: General usage guide, configuration, troubleshooting
+- **[PREFILL_DECODING_ANALYSIS.md](PREFILL_DECODING_ANALYSIS.md)**: Understanding power differences between prefill and decoding stages (NEW!)
+
+Topics covered:
 - Detailed configuration options
 - Adding custom models
 - Batch testing workflows
 - Custom test scripts
+- Prefill vs decoding power analysis
 - Troubleshooting guide
 - Performance optimization tips
 
