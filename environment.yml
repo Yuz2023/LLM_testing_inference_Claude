@@ -1,0 +1,30 @@
+name: llm-gpu-power-testing
+channels:
+  - pytorch
+  - nvidia
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.10
+  - pip
+  - numpy
+  - pandas
+  - matplotlib
+  - seaborn
+  - jupyter
+  - ipykernel
+  - pip:
+    - torch>=2.1.0
+    - transformers>=4.36.0
+    - accelerate>=0.25.0
+    - bitsandbytes>=0.41.0
+    - sentencepiece
+    - protobuf
+    - pynvml
+    - nvidia-ml-py3
+    - psutil
+    - tqdm
+    - datasets
+    - scipy
+    - plotly
+    - kaleido

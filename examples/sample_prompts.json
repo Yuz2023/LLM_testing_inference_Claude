@@ -1,0 +1,42 @@
+{
+  "description": "Collection of test prompts for LLM power analysis",
+  "version": "1.0",
+  "prompts": [
+    {
+      "id": "ml_explanation",
+      "category": "technical",
+      "length": "long",
+      "text": "Explain how gradient descent works in training neural networks. Cover the mathematical foundations, the role of the loss function, how backpropagation computes gradients, the difference between batch, mini-batch, and stochastic gradient descent, learning rate scheduling strategies, and common challenges like vanishing/exploding gradients. Include examples of how adaptive optimizers like Adam improve upon vanilla gradient descent."
+    },
+    {
+      "id": "climate_analysis",
+      "category": "scientific",
+      "length": "long",
+      "text": "Provide a comprehensive analysis of climate change, including the greenhouse effect mechanism, main contributing factors (CO2, methane, deforestation), observed impacts (temperature rise, sea level increase, extreme weather), projected future scenarios under different emission pathways, mitigation strategies (renewable energy, carbon capture, reforestation), adaptation measures, and the role of international cooperation. Support your explanation with scientific evidence and discuss both challenges and opportunities in addressing this global issue."
+    },
+    {
+      "id": "quantum_computing",
+      "category": "technical",
+      "length": "medium",
+      "text": "Explain quantum computing to someone with a computer science background. Cover qubits and superposition, quantum gates and circuits, quantum entanglement, how quantum computers differ from classical computers, what problems they can solve efficiently (Shor's algorithm, Grover's algorithm), current limitations and challenges (decoherence, error rates), and the state of quantum computing today."
+    },
+    {
+      "id": "protein_folding",
+      "category": "scientific",
+      "length": "medium",
+      "text": "Describe the protein folding problem and why it's important. Explain how proteins fold from amino acid sequences into 3D structures, the forces involved (hydrogen bonds, hydrophobic effects, disulfide bridges), Levinthal's paradox, experimental methods to determine protein structure (X-ray crystallography, cryo-EM), computational approaches, and how AlphaFold revolutionized the field."
+    },
+    {
+      "id": "blockchain_explained",
+      "category": "technical",
+      "length": "medium",
+      "text": "Explain blockchain technology in detail. Cover the core concepts of distributed ledgers, cryptographic hashing, consensus mechanisms (Proof of Work, Proof of Stake), how transactions are validated and added to blocks, smart contracts, different types of blockchains (public, private, consortium), applications beyond cryptocurrency, scalability challenges, and environmental concerns."
+    }
+  ],
+  "metadata": {
+    "created": "2024-12-15",
+    "purpose": "LLM inference power testing",
+    "target_token_range": "500-2000",
+    "recommended_models": ["phi-2", "llama-3.2-3b", "mistral-7b"]
+  }
+}
