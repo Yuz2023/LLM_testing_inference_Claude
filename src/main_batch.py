@@ -25,8 +25,13 @@ from progress_utils import ProgressTracker, ErrorHandler, setup_logging
 
 
 def load_config(config_path: str = "../config/models_config.json") -> dict:
-    """Load model configuration"""
-    with open(config_path, 'r') as f:
+    """Load model configuration (path resolved relative to this script)"""
+    config_path = Path(config_path)
+    if not config_path.is_absolute():
+        # Resolve relative paths against src/ (the directory containing this file)
+        config_path = (Path(__file__).resolve().parent / config_path).resolve()
+
+    with open(config_path, "r") as f:
         return json.load(f)
 
 
