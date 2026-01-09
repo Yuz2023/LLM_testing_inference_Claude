@@ -1,17 +1,13 @@
 """
 vLLM-based Batch Inference for LLM GPU Power Testing
 Provides high-performance batch inference with detailed power tracking
-
-vLLM advantages:
-- Efficient batch processing with PagedAttention
-- Continuous batching for better GPU utilization
-- Clear batch prefill phase (all prompts processed together)
-- Parallel decoding across multiple sequences
 """
 
+import asyncio
 import time
+import threading
 from dataclasses import dataclass
-from typing import List, Dict, Optional, Any
+from typing import List, Dict, Optional, Any, Tuple
 import torch
 from pathlib import Path
 
