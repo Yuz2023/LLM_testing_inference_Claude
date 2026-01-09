@@ -40,21 +40,21 @@
       "size": "1.5B",
       "description": "Alibaba's Qwen 2.5 1.5B instruction-tuned model",
       "max_length": 32768,
-      "use_flash_attention": true
+      "use_flash_attention": false
     },
     "qwen-2.5-3b": {
       "model_name": "Qwen/Qwen2.5-3B-Instruct",
       "size": "3B",
       "description": "Alibaba's Qwen 2.5 3B instruction-tuned model",
       "max_length": 32768,
-      "use_flash_attention": true
+      "use_flash_attention": false
     },
     "mistral-7b": {
       "model_name": "mistralai/Mistral-7B-Instruct-v0.3",
       "size": "7B",
       "description": "Mistral AI's 7B instruction-tuned model",
       "max_length": 32768,
-      "use_flash_attention": true
+      "use_flash_attention": false
     }
   },
   "test_settings": {
