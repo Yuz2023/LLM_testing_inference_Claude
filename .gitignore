@@ -55,3 +55,7 @@ logs/
 # OS
 .DS_Store
 Thumbs.db
+
+# local patches/backups
+patch/
+src/*.bak

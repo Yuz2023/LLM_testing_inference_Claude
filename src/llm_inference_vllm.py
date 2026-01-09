@@ -6,6 +6,8 @@ Provides high-performance batch inference with detailed power tracking
 import asyncio
 import time
 import threading
+import inspect
+import uuid
 from dataclasses import dataclass
 from typing import List, Dict, Optional, Any, Tuple
 import torch
@@ -57,6 +59,11 @@ class VLLMBatchInferenceTester:
 
     Provides efficient batch processing with clear prefill/decode separation
     for accurate GPU power profiling.
+
+    NOTE (Option B):
+    We switch from "prefill" -> "decoding" at TTFT (time-to-first-token),
+    by streaming intermediate outputs (or stepping the engine), rather than
+    switching phases after generate() returns.
     """
 
     def __init__(self, gpu_monitor: Optional[GPUMonitor] = None):
@@ -172,7 +179,7 @@ class VLLMBatchInferenceTester:
             temperature=temperature,
             top_p=top_p,
             top_k=top_k,
-            #use_beam_search=use_beam_search,
+            # use_beam_search=use_beam_search,  # leave commented as in your original
             ignore_eos=False,
         )
 
@@ -180,40 +187,149 @@ class VLLMBatchInferenceTester:
         torch.cuda.reset_peak_memory_stats()
         memory_before = torch.cuda.memory_allocated() / 1024**2
 
-        # Start timing and set phase to prefill
+        # -------------------------
+        # Option B: TTFT phase flip
+        # -------------------------
         if self.gpu_monitor:
             self.gpu_monitor.set_phase("prefill")
 
         total_start = time.time()
-        prefill_start = time.time()
+        prefill_start = total_start
 
-        # Run batch inference
-        # vLLM processes all prompts together in prefill phase
         self.tracker.start_task(
             f"Batch processing {batch_size} prompts",
             total=None,
             unit="prompts"
         )
 
-        outputs: List[RequestOutput] = self.model.generate(
-            prompts,
-            sampling_params,
-            use_tqdm=False  # We use our own progress tracking
-        )
+        # Helpers to make this robust across vLLM versions
+        def _get_request_id(o: Any) -> str:
+            rid = getattr(o, "request_id", None)
+            if rid is not None:
+                return str(rid)
+            # fallback
+            prompt_text = getattr(o, "prompt", None)
+            if prompt_text is not None:
+                return f"prompt::{prompt_text}"
+            return f"synthetic_{id(o)}"
 
-        # Prefill completes when first token is generated for all sequences
-        # In vLLM, this happens very quickly as it batches efficiently
-        prefill_end = time.time()
-        batch_prefill_time = prefill_end - prefill_start
+        def _has_any_generated_token(o: Any) -> bool:
+            outs = getattr(o, "outputs", None) or []
+            if not outs:
+                return False
+            first = outs[0]
+            tok_ids = getattr(first, "token_ids", None)
+            if tok_ids is not None:
+                return len(tok_ids) > 0
+            txt = getattr(first, "text", "")
+            return bool(txt)
 
-        # Switch to decode phase
-        if self.gpu_monitor:
-            self.gpu_monitor.set_phase("decoding")
+        def _is_finished(o: Any) -> bool:
+            return bool(getattr(o, "finished", False))
 
-        # Decoding continues until all sequences complete
-        # (vLLM handles this internally with continuous batching)
-        decode_end = time.time()
-        batch_decode_time = decode_end - prefill_end
+        # Detect whether generate(stream=True) is supported
+        supports_stream = False
+        try:
+            sig = inspect.signature(self.model.generate)
+            supports_stream = "stream" in sig.parameters
+        except Exception:
+            supports_stream = False
+
+        ttft_ts: Optional[float] = None
+        finish_ts_by_id: Dict[str, float] = {}
+        outputs_by_id: Dict[str, Any] = {}
+        final_outputs: List[Any] = []
+
+        if supports_stream:
+            # Streaming path: flip to decoding when we first observe a generated token.
+            last_full_batch: Optional[List[Any]] = None
+
+            stream_iter = self.model.generate(
+                prompts,
+                sampling_params,
+                use_tqdm=False,
+                stream=True,
+            )
+
+            for chunk in stream_iter:
+                now = time.time()
+                chunk_list = chunk if isinstance(chunk, list) else [chunk]
+
+                # Some vLLM versions yield a full list each step
+                if isinstance(chunk, list) and len(chunk_list) == batch_size:
+                    last_full_batch = chunk_list
+
+                # TTFT: first time any request has any generated token
+                if ttft_ts is None and any(_has_any_generated_token(o) for o in chunk_list):
+                    ttft_ts = now
+                    if self.gpu_monitor:
+                        self.gpu_monitor.set_phase("decoding")
+
+                for o in chunk_list:
+                    rid = _get_request_id(o)
+                    outputs_by_id[rid] = o
+                    if _is_finished(o):
+                        finish_ts_by_id.setdefault(rid, now)
+
+                # If we can detect completion, exit early
+                if len(finish_ts_by_id) >= batch_size:
+                    break
+
+            total_end = time.time()
+            final_outputs = last_full_batch if last_full_batch is not None else list(outputs_by_id.values())
+
+        else:
+            # Manual stepping fallback (older vLLM):
+            # Use the underlying engine to detect first token emission.
+            engine = getattr(self.model, "llm_engine", None)
+            if engine is None:
+                raise RuntimeError(
+                    "Option B requires either vLLM streaming (LLM.generate(stream=True)) "
+                    "or an exposed llm_engine for manual stepping. "
+                    "Your current vLLM build exposes neither. Please upgrade vLLM."
+                )
+
+            request_ids = [uuid.uuid4().hex for _ in prompts]
+
+            # add_request API varies slightly across vLLM versions; attempt minimal signature first.
+            for rid, prompt in zip(request_ids, prompts):
+                try:
+                    engine.add_request(rid, prompt, sampling_params)
+                except TypeError:
+                    # Some versions require keyword args
+                    engine.add_request(request_id=rid, prompt=prompt, sampling_params=sampling_params)
+
+            # Step until complete
+            while engine.has_unfinished_requests():
+                step_outputs = engine.step()
+                now = time.time()
+
+                if ttft_ts is None and any(_has_any_generated_token(o) for o in step_outputs):
+                    ttft_ts = now
+                    if self.gpu_monitor:
+                        self.gpu_monitor.set_phase("decoding")
+
+                for o in step_outputs:
+                    rid = _get_request_id(o)
+                    outputs_by_id[rid] = o
+                    if _is_finished(o):
+                        finish_ts_by_id.setdefault(rid, now)
+
+            total_end = time.time()
+            # Preserve prompt order as best as we can
+            final_outputs = [outputs_by_id[rid] for rid in request_ids if rid in outputs_by_id]
+
+        # If TTFT never observed (e.g. immediate EOS), treat TTFT as end.
+        if ttft_ts is None:
+            ttft_ts = total_end
+            if self.gpu_monitor:
+                self.gpu_monitor.set_phase("decoding")
+
+        decode_start = ttft_ts
+        decode_end = total_end
+
+        batch_prefill_time = ttft_ts - prefill_start
+        batch_decode_time = decode_end - decode_start
         total_time = decode_end - total_start
 
         self.tracker.finish_task()
@@ -226,17 +342,39 @@ class VLLMBatchInferenceTester:
         peak_memory = torch.cuda.max_memory_allocated() / 1024**2
         memory_after = torch.cuda.memory_allocated() / 1024**2
 
-        # Extract results
-        generated_texts = [output.outputs[0].text for output in outputs]
-        prompt_tokens = [len(output.prompt_token_ids) for output in outputs]
-        generated_tokens = [len(output.outputs[0].token_ids) for output in outputs]
+        outputs = final_outputs
 
-        # Calculate throughput
+        # Extract results
+        generated_texts: List[str] = []
+        prompt_tokens: List[int] = []
+        generated_tokens: List[int] = []
+
+        for output in outputs:
+            pt_ids = getattr(output, "prompt_token_ids", None)
+            prompt_tokens.append(len(pt_ids) if pt_ids is not None else 0)
+
+            outs = getattr(output, "outputs", None) or []
+            if outs:
+                generated_texts.append(getattr(outs[0], "text", ""))
+                tok_ids = getattr(outs[0], "token_ids", None)
+                generated_tokens.append(len(tok_ids) if tok_ids is not None else 0)
+            else:
+                generated_texts.append("")
+                generated_tokens.append(0)
+
+        # Calculate throughput (decode only, now correctly measured)
         total_generated_tokens = sum(generated_tokens)
         tokens_per_second_batch = total_generated_tokens / batch_decode_time if batch_decode_time > 0 else 0
 
-        # Per-sequence decode times (estimated, as vLLM processes in parallel)
-        per_sequence_decode_times = [batch_decode_time] * batch_size
+        # Per-sequence decode times (best-effort using finish timestamps; fallback to batch decode)
+        per_sequence_decode_times: List[float] = []
+        for output in outputs:
+            rid = _get_request_id(output)
+            ft = finish_ts_by_id.get(rid)
+            if ft is None:
+                per_sequence_decode_times.append(batch_decode_time)
+            else:
+                per_sequence_decode_times.append(max(0.0, ft - decode_start))
 
         self.tracker.print_status(
             f"Batch inference completed: {tokens_per_second_batch:.1f} tok/s",
